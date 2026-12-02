@@ -70,7 +70,26 @@
       "command": "cd packages/iqa && bash scripts/run_verified_experiment.sh FRESH_DIRECTORY"
     },
     "hosted_ci": {
-      "status": "PENDING"
+      "status": "PASS",
+      "runs": [
+        {
+          "branch": "feat/iqa-frontcamera-workflows-20261202",
+          "sha": "63ec31a33fc6efd72e4ee4e2a6b8ac15f269cf57",
+          "conclusion": "success",
+          "url": "https://github.com/baolinv0/FroneCamera/actions/runs/46856161500"
+        },
+        {
+          "branch": "feat/iqa-standalone-20261202",
+          "sha": "2d81453a906d12fc1ae3cbaa1415a8b79d7ce48e",
+          "conclusion": "success",
+          "url": "https://github.com/baolinv0/FroneCamera/actions/runs/46856164580"
+        }
+      ],
+      "python_matrix": [
+        "3.10",
+        "3.12"
+      ],
+      "structured_must_audit": "19/19 PASS on each branch"
     },
     "real_model_accuracy_and_training_benefit": {
       "status": "NOT_RUN",
@@ -78,6 +97,18 @@
     },
     "docker_optional_pdf": {
       "status": "NOT_RUN"
+    },
+    "standalone_no_front_install": {
+      "status": "PASS",
+      "environment": "fresh venv, no system site packages",
+      "install": "pip install standalone_worktree_root",
+      "probe": "python -I: qwen_tmqa inside venv; portrait_eval spec is None",
+      "actual_comparison": "python -I -m qwen_tmqa.comparison_cli evaluate --manifest COMPARISON_MANIFEST --output FRESH_JSON; exit 0"
+    },
+    "installed_wheel_runtime": {
+      "status": "PASS",
+      "probe": "Both modules loaded from isolated target; shared-core Front workflow finalized report",
+      "evidence": "installed-wheel-canary.log"
     }
   },
   "distribution_sha256": {
@@ -85,5 +116,7 @@
     "dist/fronecamera-0.1.0.tar.gz": "87ee8a4a00d3ee5191ed3761c7b686ed09eb508b440c9d8a18be894bb8a86a87",
     "packages/iqa/dist/qwen_tmqa-0.2.0-py3-none-any.whl": "2ce3fb6d3b526f298036fa84952acdd5d1e3b568a331b05171d82ec46fdab452",
     "packages/iqa/dist/qwen_tmqa-0.2.0.tar.gz": "b94c3d350cb0a7b71651491aa4adbd5b356eb65c9e7b02090d336b402f64272a"
-  }
+  },
+  "tested_code_commit": "63ec31a33fc6efd72e4ee4e2a6b8ac15f269cf57",
+  "shared_iqa_tree": "19f128b05a7d024c5a2399002e5d9eb1efb7d6b7"
 }
