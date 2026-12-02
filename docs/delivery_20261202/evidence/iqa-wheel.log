@@ -1,0 +1,8 @@
+Processing ./dist/qwen_tmqa-0.2.0-py3-none-any.whl
+Installing collected packages: qwen-tmqa
+Successfully installed qwen-tmqa-0.2.0
+
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+/tmp/frone-verification-20261202/iqa-wheel-final/qwen_tmqa/__init__.py
+0.2.0

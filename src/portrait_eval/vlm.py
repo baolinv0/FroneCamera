@@ -376,9 +376,25 @@ class HeuristicVisionAdapter(VisionModelAdapter):
     ) -> ModelEvaluationResult:
         observations: list[ModelObservation] = []
         metrics = context.get("metrics", {})
-        values = {
-            device: data.get("whole", {}).get("luma_mean", 0.0) for device, data in metrics.items()
-        }
+        if "iqa_evidence" in context:
+            values = {
+                asset["id"]: asset.get("objective", {}).get("mean_luminance")
+                for asset in context["iqa_evidence"].get("assets", [])
+                if asset.get("state") == "valid"
+                and asset.get("objective", {}).get("mean_luminance") is not None
+            }
+            # Blind passes have no numeric measurements. Do not invent zeros or
+            # substitute encoded luma for missing shared linear luminance.
+            if set(values) != set(image_paths):
+                values = {}
+            reference = "iqa:{scene}:{device}:objective:mean_luminance"
+        else:
+            values = {
+                device: data.get("whole", {}).get("luma_mean")
+                for device, data in metrics.items()
+                if data.get("whole", {}).get("luma_mean") is not None
+            }
+            reference = "metric:{scene}:{device}:luma_mean"
         if values:
             brightest = max(values, key=lambda device: values[device])
             observations.append(
@@ -389,7 +405,7 @@ class HeuristicVisionAdapter(VisionModelAdapter):
                         "This output has the highest display-referred mean luminance in the "
                         "matched group."
                     ),
-                    evidence_refs=[f"metric:{scene_id}:{brightest}:luma_mean"],
+                    evidence_refs=[reference.format(scene=scene_id, device=brightest)],
                     certainty=0.95,
                 )
             )

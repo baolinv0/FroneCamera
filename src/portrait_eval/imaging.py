@@ -46,12 +46,17 @@ def detect_primary_face(image: np.ndarray) -> list[int] | None:
 
 def compute_image_metrics(image: np.ndarray) -> dict[str, float]:
     luma = _luminance(image)
+    rgb = normalized_rgb(image)
+    linear_rgb = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    linear_luminance = linear_rgb @ np.array([0.2126, 0.7152, 0.0722])
     hsv = cv2.cvtColor(display_uint8(image), cv2.COLOR_RGB2HSV).astype(np.float32)
     gray = cv2.cvtColor(display_uint8(image), cv2.COLOR_RGB2GRAY)
     laplacian = cv2.Laplacian(gray, cv2.CV_32F)
     residual = gray.astype(np.float32) - cv2.GaussianBlur(gray, (5, 5), 0).astype(np.float32)
     return {
         "luma_mean": round(float(luma.mean()), 6),
+        "encoded_luma_mean": round(float(luma.mean()), 6),
+        "linear_luminance_mean": round(float(linear_luminance.mean()), 6),
         "luma_p10": round(float(np.quantile(luma, 0.10)), 6),
         "luma_p50": round(float(np.quantile(luma, 0.50)), 6),
         "luma_p90": round(float(np.quantile(luma, 0.90)), 6),
@@ -176,6 +181,11 @@ def analyze_image(path: Path, artifact_dir: Path | None = None) -> dict[str, obj
         "input_trace": input_trace,
         "measurement_encoding": "display_referred_srgb_fixed_dtype_range",
         "preview_encoding": "fixed_unit_range_to_uint8_rounding",
+        "metric_definitions": {
+            "luma_mean": "Legacy alias of encoded_luma_mean: weighted encoded sRGB Y′ = .2126 R′ + .7152 G′ + .0722 B′.",
+            "linear_luminance_mean": "Weighted inverse-sRGB RGB Y; relative display luminance, not scene radiance or illuminance.",
+            "highlight_clip_ratio": "Fraction of encoded luma Y′ >= .98; near-white output, not proof of sensor clipping.",
+        },
         "image_size": [int(image.shape[1]), int(image.shape[0])],
         "face_bbox": face,
         "face_bboxes": faces,
@@ -208,6 +218,7 @@ def audit_scene(metrics_by_device: dict[str, dict[str, object]]) -> dict[str, ob
             "warnings": ["fewer_than_two_valid_images"],
             "observations": observations,
             "suggested_tags": tags,
+            "challenge": {"primary": "unknown", "basis": "no_capture_annotation"},
         }
 
     lumas = [float(payload["whole"]["luma_mean"]) for payload in valid]  # type: ignore[index]
@@ -257,9 +268,9 @@ def audit_scene(metrics_by_device: dict[str, dict[str, object]]) -> dict[str, ob
                 warnings.append("face_position_difference")
 
     if sum(lumas) / len(lumas) < 0.22:
-        tags.append("low_light")
+        observations.append("dark_rendered_output")
     if sum((p90 - p10) for p90, p10 in zip(p90s, p10s, strict=True)) / len(valid) > 0.65:
-        tags.append("high_dynamic_range")
+        observations.append("wide_rendered_tonal_range")
     if any(float(payload["whole"]["highlight_clip_ratio"]) > 0.02 for payload in valid):  # type: ignore[index]
         tags.append("strong_highlight")
     return {
@@ -267,4 +278,5 @@ def audit_scene(metrics_by_device: dict[str, dict[str, object]]) -> dict[str, ob
         "warnings": warnings,
         "observations": observations,
         "suggested_tags": tags,
+        "challenge": {"primary": "unknown", "basis": "no_capture_annotation"},
     }

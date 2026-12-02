@@ -55,10 +55,30 @@ def evaluate_scene(
         group_id=scene_id,
     )
     result = evaluate_comparison(request).model_dump(mode="json")
+    # The legacy detector/metrics and the shared core read separately. Preserve
+    # their actual byte hashes so a changed read cannot mix old ROIs with new pixels.
+    metric_hashes = {
+        device_id: payload["input_trace"]["source_bytes_sha256"]
+        for device_id, payload in metrics.items()
+        if isinstance(payload.get("input_trace"), dict)
+        and payload["input_trace"].get("source_bytes_sha256")
+    }
+    mismatched = [
+        asset["id"]
+        for asset in result["assets"]
+        if asset["id"] in metric_hashes
+        and asset.get("trace", {}).get("source_bytes_sha256") != metric_hashes[asset["id"]]
+    ]
     result["bridge_provenance"] = {
         "entrypoint": "qwen_tmqa.comparison.evaluate_comparison",
         "label_scope": "submitted_device_captures_only",
         "person_correspondence": "unverified" if rois else "missing",
+        "metric_source_sha256": metric_hashes,
+        "inconsistent_asset_ids": mismatched,
+        "measurement_definitions": {
+            "mean_luminance": "Weighted inverse-sRGB RGB Y; relative display luminance, not scene radiance.",
+            "legacy_luma_mean": "Weighted encoded sRGB Y′; not interchangeable with linear Y.",
+        },
         "warning": "Detected face regions do not establish person identity correspondence or absolute portrait quality.",
     }
     return result
@@ -82,6 +102,9 @@ def scene_evidence_audit(evidence: dict[str, Any], device_ids: list[str]) -> dic
     ]
     if fatal_reasons:
         warnings.append("iqa_fatal_comparison_evidence")
+    inconsistent_ids = evidence.get("bridge_provenance", {}).get("inconsistent_asset_ids", [])
+    if inconsistent_ids:
+        warnings.append("iqa_metric_source_bytes_mismatch")
     color_warnings = list(
         dict.fromkeys(
             warning
@@ -93,6 +116,7 @@ def scene_evidence_audit(evidence: dict[str, Any], device_ids: list[str]) -> dic
     return {
         "valid": len(device_ids) >= 2 and not warnings,
         "invalid_asset_ids": invalid_ids,
+        "inconsistent_asset_ids": inconsistent_ids,
         "fatal_reasons": fatal_reasons,
         "warnings": warnings,
         "color_warnings": color_warnings,
@@ -163,4 +187,7 @@ def model_evidence_context(evidence: dict[str, Any], *, measurements: bool) -> d
             )
         ),
         "scope": "measured_photometric_proxies_and_explicit_missing_evidence",
+        "measurement_definitions": evidence.get("bridge_provenance", {}).get(
+            "measurement_definitions", {}
+        ),
     }

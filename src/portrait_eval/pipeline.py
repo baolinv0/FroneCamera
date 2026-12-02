@@ -281,6 +281,14 @@ class EvaluationPipeline:
                     / device_id
                 )
                 result = analyze_image(path, artifact_dir)
+                metric_trace = result.get("input_trace")
+                if (
+                    not isinstance(metric_trace, dict)
+                    or metric_trace.get("source_bytes_sha256") != cell["checksum"]
+                ):
+                    raise ValueError(
+                        "Metric input bytes differ from confirmed source; re-scan and confirm pairing"
+                    )
                 metrics[device_id] = result
                 paths[device_id] = path
                 self.repo.save_analysis(
@@ -775,15 +783,34 @@ class EvaluationPipeline:
                 and observation.statement
                 == "This output has the highest display-referred mean luminance in the matched group."
             ):
-                value = device_metrics.get("luma_mean")
-                other_values = [
-                    payload.get("whole", {}).get("luma_mean")
-                    for payload in (metrics or {}).values()
+                if iqa_evaluation is not None:
+                    # The shared core's mean_luminance is linear-light display Y.
+                    # Legacy luma_mean is encoded Y′; saturated colors can reverse
+                    # their ordering, so it cannot support this luminance claim.
+                    measured = {
+                        asset["id"]: asset.get("objective", {}).get("mean_luminance")
+                        for asset in iqa_evaluation.get("assets", [])
+                        if asset.get("state") == "valid"
+                    }
+                    value = measured.get(observation.device_id)
+                    other_values = [measured.get(device_id) for device_id in (metrics or {})]
+                else:
+                    # Compatibility for legacy callers without shared-core evidence.
+                    value = device_metrics.get("luma_mean")
+                    other_values = [
+                        payload.get("whole", {}).get("luma_mean")
+                        for payload in (metrics or {}).values()
+                    ]
+                numeric_values = [
+                    float(current)
+                    for current in other_values
+                    if isinstance(current, (int, float)) and not isinstance(current, bool)
                 ]
                 if (
                     value is not None
-                    and all(current is not None for current in other_values)
-                    and value == max(other_values)
+                    and numeric_values
+                    and len(numeric_values) == len(other_values)
+                    and value == max(numeric_values)
                 ):
                     objective_support = 1.0
             opposition = independent_decision == "opposition" or challenge_decision == "opposition"

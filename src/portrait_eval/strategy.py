@@ -39,6 +39,9 @@ def _supporting_model_finding(finding: dict[str, Any], device_id: str, group_id:
     refs = {
         f"metric:{group_id}:{device_id}:luma_mean",
         f"metric:{group_id}:{device_id}:whole.luma_mean",
+        f"metric:{group_id}:{device_id}:linear_luminance_mean",
+        f"metric:{group_id}:{device_id}:whole.linear_luminance_mean",
+        f"iqa:{group_id}:{device_id}:objective:mean_luminance",
     }
     return bool(refs.intersection(finding.get("evidence_refs", [])))
 
@@ -67,6 +70,7 @@ def infer_cross_scene_claims(scene_results: list[dict[str, Any]]) -> list[Adjudi
         measured_scenes: set[str] = set()
         provisional_scenes: set[str] = set()
         model_source_claim_ids: dict[str, list[str]] = {}
+        luminance_refs: dict[str, str] = {}
         for scene in scene_results:
             metrics_by_device = scene.get("metrics", {})
             if device_id not in metrics_by_device or len(metrics_by_device) < 2:
@@ -85,11 +89,19 @@ def infer_cross_scene_claims(scene_results: list[dict[str, Any]]) -> list[Adjudi
                         output[current] = float(value)
                 return output
 
-            lumas = values("luma_mean")
+            # Current runtime metrics expose display-linear Y explicitly. Keep
+            # old serialized inputs readable, without mixing Y and Y′ in a group.
+            has_linear = any(
+                "linear_luminance_mean" in payload.get("whole", {})
+                for payload in metrics_by_device.values()
+            )
+            luminance_key = "linear_luminance_mean" if has_linear else "luma_mean"
+            lumas = values(luminance_key)
             clips = values("highlight_clip_ratio")
             if len(lumas) != len(metrics_by_device):
                 continue
             measured_scenes.add(group_id)
+            luminance_refs[group_id] = f"metric:{group_id}:{device_id}:whole.{luminance_key}"
             scene_validities[group_id] = (
                 1.0 if status == "FULLY_COMPARABLE" else 0.75 if status is None else 0.4
             )
@@ -148,10 +160,7 @@ def infer_cross_scene_claims(scene_results: list[dict[str, Any]]) -> list[Adjudi
                             for group_id in brighter_support
                             for claim_id in model_source_claim_ids[group_id]
                         ],
-                        evidence_refs=[
-                            f"metric:{group_id}:{device_id}:whole.luma_mean"
-                            for group_id in brighter_support
-                        ],
+                        evidence_refs=[luminance_refs[group_id] for group_id in brighter_support],
                         provisional=bool(set(brighter_support) & provisional_scenes),
                         statement=(
                             "Across the matched groups listed as evidence, this device tends to render "

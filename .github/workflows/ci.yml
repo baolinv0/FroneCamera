@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - run: npm ci
       - run: set -o pipefail; npm test -- --run 2>&1 | tee frontend-test.log
       - run: set -o pipefail; npm run build 2>&1 | tee frontend-build.log
@@ -46,6 +46,38 @@ jobs:
         with:
           name: frontend-validation-logs
           path: web/frontend-*.log
+
+  integration-runtime:
+    name: Shared IQA and queued FrontCamera workflow
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e "./packages/iqa[dev]" -e ".[dev]" build
+      - name: Record tested revision
+        run: |
+          mkdir -p evidence/runtime
+          git rev-parse HEAD > evidence/runtime/commit.txt
+      - name: Standalone and persisted shared-core canary
+        run: >-
+          python scripts/run_integration_canary.py
+          --output evidence/runtime/shared-core
+      - name: Real HTTP API and queued worker acceptance
+        run: >-
+          python scripts/run_http_acceptance.py
+          --output evidence/runtime/http
+      - name: Build FrontCamera distribution
+        run: python -m build
+      - name: Upload runtime evidence and distributions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-runtime-${{ github.sha }}
+          path: |
+            evidence/runtime
+            dist
 
   iqa-verify:
     name: verify (${{ matrix.python-version }})

@@ -1,6 +1,6 @@
 # FroneCamera
 
-This integration adds an independently installable IQA core in `packages/iqa` for algorithm data screening and version comparison. The Front evaluation pipeline calls the same core in device mode. Start with [the two-workflow guide](docs/integration/QUICKSTART.md); implementation, independent reviews and verification evidence are under `docs/integration` and `evidence`.
+This integration adds an independently installable IQA core in `packages/iqa` for algorithm data screening and version comparison. The Front evaluation pipeline calls the same core in device mode. The [December delivery notes](docs/delivery_20261202/SCOPE.md) record the current scope and verification. Start with [the two-workflow guide](docs/integration/QUICKSTART.md); implementation, independent reviews and verification evidence are under `docs/integration` and `evidence`.
 
 FroneCamera is a local, evidence-oriented evaluation system for comparing front-camera portrait photographs from multiple phones in matched real-world scenes.
 
@@ -86,7 +86,7 @@ Requirements:
 - Linux access to the image folders
 
 ```bash
-git clone --branch feature/iqa-frontcamera-integration-20261005 https://github.com/baolinv0/FroneCamera.git
+git clone --branch feat/iqa-frontcamera-workflows-20261202 https://github.com/baolinv0/FroneCamera.git
 cd FroneCamera
 uv venv --python 3.12
 source .venv/bin/activate

@@ -5,11 +5,11 @@
 Python 3.10+; no Front server, database or web application is needed:
 
 ```bash
-git clone --branch feature/iqa-standalone-20261005 https://github.com/baolinv0/FroneCamera.git FroneCamera-iqa
+git clone --branch feat/iqa-standalone-20261202 https://github.com/baolinv0/FroneCamera.git FroneCamera-iqa
 cd FroneCamera-iqa
 python -m venv .venv-iqa
 source .venv-iqa/bin/activate
-pip install './packages/iqa'
+pip install .
 iqa-compare --help
 qwen-tmqa --help
 ```
@@ -25,7 +25,7 @@ iqa-compare compare-versions --source-root /data/source \
   --encoding srgb --split audit --output results/version-diff.json
 ```
 
-This writes JSON evidence and a companion CSV, recording missing counterparts. Filename correspondence alone does not prove common-source lineage. For explicit per-person regions, use `iqa-compare evaluate --manifest comparison.json --output results/comparison.json`. Paths in this manifest are relative to the manifest file:
+This writes JSON evidence, coverage counts, per-version measured delta summaries and a companion CSV including missing comparisons. The source folder is optional for output-to-output comparisons. Add `--require-complete` to write the evidence and return exit code 3 when coverage is incomplete; this checks completeness, not image quality. Filename correspondence alone does not prove common-source lineage. For explicit per-person regions, use `iqa-compare evaluate --manifest comparison.json --output results/comparison.json`. Paths in this manifest are relative to the manifest file:
 
 ```json
 {
@@ -54,6 +54,10 @@ qwen-tmqa export-training --candidates results/candidates/candidate_suggestions.
   --confirmations human_confirmations.jsonl --splits splits.csv --output results/train
 ```
 
+Keep `evaluations.json` and `evaluation_run_manifest.json` from the same evaluation together. Candidate selection verifies each scene's result digest as well as the configuration and input images. Historical manifests without result bindings require a fresh evaluation; do not retrofit them using a separately supplied results file. See [the two P1 fixes and regression instructions](P1_FIXES_20261005.md).
+
+See [the eight P2 fixes and regression instructions](P2_FIXES_20261005.md) for stable dashboard assets, input consistency, score units, split validation, calibration eligibility, NPY limits and audit evidence checks. Regenerate evaluation/dashboard artifacts when upgrading; calibration weights explicitly indicate research or production scope.
+
 `splits.csv` requires `scene_id,canonical_scene_id,group_id,split` covering every dataset scene. Canonical/group derivatives must stay in one split. The default mock configuration creates demonstration suggestions that cannot pass formal training admission. Use real distinct Judge evidence and a separately collected human confirmation for production labels. Generic non-alpha pipelines can call `TrainingCandidate` and `export_training_data`; the same source/candidate-byte, split, group, Judge, human and label-scope gates apply. The exporter authenticates neither reviewer identity nor the candidate-generation process.
 
 Representative auditing is separate from targeted risky cases:
@@ -70,7 +74,7 @@ Input is a JSON list of unique `id` records with boolean `risk`, plus optional `
 Python 3.12:
 
 ```bash
-git clone --branch feature/iqa-frontcamera-integration-20261005 https://github.com/baolinv0/FroneCamera.git FroneCamera
+git clone --branch feat/iqa-frontcamera-workflows-20261202 https://github.com/baolinv0/FroneCamera.git FroneCamera
 cd FroneCamera
 bash scripts/install_development.sh
 source .venv/bin/activate

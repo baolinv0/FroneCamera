@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -36,9 +35,9 @@ jobs:
       - name: V-001 Compile
         run: python -m compileall -q src tests scripts
       - name: V-002 Ruff
-        run: python -m ruff check . | tee runs/ci-evidence/ruff.log
+        run: set -o pipefail; python -m ruff check . | tee runs/ci-evidence/ruff.log
       - name: V-003 Full pytest
-        run: python -m pytest -q | tee runs/ci-evidence/pytest.log
+        run: set -o pipefail; python -m pytest -q | tee runs/ci-evidence/pytest.log
       - name: V-011 through V-018 focused commands
         if: matrix.python-version == '3.12'
         shell: bash

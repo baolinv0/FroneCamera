@@ -1,0 +1,89 @@
+{
+  "schema_version": "frone-iqa.delivery-verification/1",
+  "date": "2026-12-02",
+  "python": "3.12.16",
+  "node": "v24.22.3",
+  "evidence_kind": "synthetic_fixtures_and_mock_or_heuristic_providers",
+  "checks": {
+    "front_full_pytest": {
+      "status": "PASS",
+      "count": 254,
+      "skipped": 0,
+      "seconds": 28.75,
+      "command": "python -m pytest -q",
+      "evidence": "../build_front_pipeline.md"
+    },
+    "iqa_full_pytest": {
+      "status": "PASS",
+      "count": 769,
+      "skipped": 0,
+      "seconds": 51.22,
+      "command": "cd packages/iqa && python -m pytest -q",
+      "evidence": "iqa-pytest.log"
+    },
+    "frontend_test": {
+      "status": "PASS",
+      "count": 9,
+      "command": "cd web && npm test -- --run",
+      "evidence": "frontend-test.log"
+    },
+    "frontend_build": {
+      "status": "PASS",
+      "command": "cd web && npm run build",
+      "evidence": "frontend-build.log"
+    },
+    "shared_core_canary": {
+      "status": "PASS",
+      "command": "python scripts/run_integration_canary.py --output FRESH_DIRECTORY",
+      "evidence": "shared-core-canary.log"
+    },
+    "queued_http_acceptance": {
+      "status": "PASS",
+      "command": "python scripts/run_http_acceptance.py --output FRESH_DIRECTORY",
+      "evidence": "queued-http-acceptance.log"
+    },
+    "iqa_cli_contract": {
+      "status": "PASS",
+      "command": "cd packages/iqa && python scripts/verify_cli_contract.py --config configs/default.yaml --workdir FRESH_DIRECTORY",
+      "evidence": "iqa-cli.log"
+    },
+    "iqa_isolated_wheel": {
+      "status": "PASS",
+      "evidence": "iqa-wheel.log"
+    },
+    "sdist_and_wheel_both_packages": {
+      "status": "PASS",
+      "command": "python -m build; (cd packages/iqa && python -m build)"
+    },
+    "lint_format_compile_types": {
+      "status": "PASS",
+      "commands": [
+        "python -m ruff check src tests scripts",
+        "python -m ruff format --check src scripts",
+        "python -m mypy src/portrait_eval",
+        "cd packages/iqa && python -m ruff check .",
+        "python -m compileall -q src tests scripts"
+      ]
+    },
+    "iqa_synthetic_e2e_determinism_js_secret_scan": {
+      "status": "PASS",
+      "command": "cd packages/iqa && bash scripts/run_verified_experiment.sh FRESH_DIRECTORY"
+    },
+    "hosted_ci": {
+      "status": "PENDING"
+    },
+    "real_model_accuracy_and_training_benefit": {
+      "status": "NOT_RUN",
+      "reason": "No real endpoints, phone capture gold set or training experiment used."
+    },
+    "docker_optional_pdf": {
+      "status": "NOT_RUN"
+    }
+  },
+  "distribution_sha256": {
+    "dist/fronecamera-0.1.0-py3-none-any.whl": "690536ffd2086994d15a9d67e378c41ad2358ded4eb58280bdd43761e9c2bfc8",
+    "dist/fronecamera-0.1.0.tar.gz": "87ee8a4a00d3ee5191ed3761c7b686ed09eb508b440c9d8a18be894bb8a86a87",
+    "packages/iqa/dist/qwen_tmqa-0.2.0-py3-none-any.whl": "2ce3fb6d3b526f298036fa84952acdd5d1e3b568a331b05171d82ec46fdab452",
+    "packages/iqa/dist/qwen_tmqa-0.2.0.tar.gz": "b94c3d350cb0a7b71651491aa4adbd5b356eb65c9e7b02090d336b402f64272a"
+  }
+}

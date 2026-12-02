@@ -1,0 +1,14 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> fronecamera-web@0.1.0 test
+> vitest --run
+
+
+ RUN  v4.1.10 /workspace/scratch/bc0f8ef243e1/FroneCamera/web
+
+
+ Test Files  5 passed (5)
+      Tests  9 passed (9)
+   Start at  18:47:09
+   Duration  1.25s (transform 359ms, setup 371ms, import 729ms, tests 680ms, environment 2.48s)
+

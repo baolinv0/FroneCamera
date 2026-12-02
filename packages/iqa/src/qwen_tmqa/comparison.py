@@ -416,7 +416,11 @@ def evaluate_comparison(request: ComparisonRequest) -> ComparisonResult:
                                         review.append(
                                             f"possible_local_destructive_highlight_occupancy:{roi_id}"
                                         )
-            if any(r.state == "invalid" for r in assessed.rois.values()):
+            if any(
+                r.state == "invalid"
+                for asset_assessment in (baseline, assessed)
+                for r in asset_assessment.rois.values()
+            ):
                 review.append("invalid_roi_evidence")
         comparisons.append(
             CandidateComparison(

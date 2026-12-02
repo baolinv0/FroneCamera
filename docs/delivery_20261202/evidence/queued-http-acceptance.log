@@ -1,0 +1,35 @@
+{
+  "evidence_kind": "synthetic_images_and_heuristic_adapters",
+  "real_model_accuracy": "unverified",
+  "modes": {
+    "quick": {
+      "task": "SUCCEEDED",
+      "worker_attempts": 1,
+      "groups": 6,
+      "missing_cells": 1,
+      "iqa_scene_count": 6,
+      "iqa_source_checksums_verified": true,
+      "report_status": "final",
+      "public_html_without_admin": true,
+      "public_docx_without_admin": true,
+      "host_paths_in_publication": false,
+      "open_reviews": 16
+    },
+    "professional": {
+      "task": "SUCCEEDED",
+      "worker_attempts": 1,
+      "groups": 6,
+      "missing_cells": 1,
+      "iqa_scene_count": 6,
+      "iqa_source_checksums_verified": true,
+      "report_status": "final",
+      "public_html_without_admin": true,
+      "public_docx_without_admin": true,
+      "host_paths_in_publication": false,
+      "open_reviews": 0
+    }
+  },
+  "source_files_unchanged": true,
+  "fixture_root": "/tmp/frone-verification-20261202/http-final"
+}
+Evidence: /tmp/frone-verification-20261202/http-final/evidence

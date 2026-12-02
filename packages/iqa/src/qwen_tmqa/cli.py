@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 from .audit import audit_verified_experiment, build_requirement_records
-from .config import CalibrationPolicyConfig, load_config
+from .config import CalibrationPolicyConfig, load_config, load_config_with_sha256
 from .dataset import discover_scenes
 from .domain import HumanReview, ReliabilityResult, SceneEvaluation
 from .evaluation import EvaluationPipeline
@@ -22,6 +22,7 @@ from .lineage import (
     load_evaluation_run_manifest,
     load_split_assignments,
     require_matching_evaluation_config,
+    require_matching_scene_evaluations,
     write_evaluation_run_manifest,
 )
 from .pseudo_gt import select_scene_pseudo_gt
@@ -131,7 +132,7 @@ def _attach_sources(specs, source_root: Path | None):
 def evaluate_command(
     root: Path, output: Path, config_path: Path, source_root: Path | None = None
 ) -> None:
-    config = load_config(config_path)
+    config, config_sha = load_config_with_sha256(config_path)
     specs = _attach_sources(discover_scenes(root, config.dataset), source_root)
     pipeline = EvaluationPipeline(config)
     scenes = [pipeline.evaluate_scene(spec) for spec in specs]
@@ -139,7 +140,9 @@ def evaluate_command(
     _write_evaluations(output / "evaluations.json", scenes)
     write_evaluation_run_manifest(
         output / "evaluation_run_manifest.json",
-        build_evaluation_run_manifest(specs, config_path, config),
+        build_evaluation_run_manifest(
+            specs, config_path, config, evaluations=scenes, config_sha256=config_sha
+        ),
     )
     decisions = {key: 0 for key in ["KEEP", "REGENERATE", "REVIEW", "REJECT"]}
     for scene in scenes:
@@ -232,29 +235,64 @@ def calibrate_command(
         if config_path is not None
         else CalibrationPolicyConfig()
     )
-    experimental = selected_type == "synthetic"
-    actual_sample_count = max(
-        (item.sample_count for item in reliability),
+    synthetic_reviews = selected_type == "synthetic"
+    synthetic_models = any(item.synthetic for item in reliability)
+    model_sources = {source for item in reliability for source in item.model_sources}
+    experimental = synthetic_reviews or synthetic_models
+    weighted_models = [item for item in reliability if item.fusion_weight > 0]
+    # A weight is learned from paired overall scores, not decision-only evidence.
+    # Every recommended model must meet the minimum; the largest count cannot
+    # qualify another model's sparse weight.
+    actual_sample_count = min(
+        (item.overall_sample_count for item in weighted_models),
         default=0,
     )
     sufficient = (
         selected_type == "real"
+        and bool(weighted_models)
         and actual_sample_count >= calibration_policy.minimum_real_sample_count
     )
-    production_eligible = selected_type == "real" and sufficient
+    production_eligible = sufficient and not experimental
+    weight_scope = "production" if production_eligible else "research"
+    reliability = [
+        item.model_copy(
+            update={
+                "fusion_weight_scope": weight_scope if item.fusion_weight > 0 else "research",
+                "production_eligible": production_eligible and item.fusion_weight > 0,
+            }
+        )
+        for item in reliability
+    ]
     if experimental:
-        warning = "Synthetic calibration is experimental and not a production weight."
-    elif not sufficient:
+        sources = []
+        if synthetic_reviews:
+            sources.append("synthetic reviews")
+        if synthetic_models:
+            sources.append("synthetic model evidence")
         warning = (
-            "Insufficient real blind-review samples "
-            f"({actual_sample_count}/{calibration_policy.minimum_real_sample_count}); "
-            "calibration is not production-ready."
+            f"Calibration includes {' and '.join(sources)}; weights are experimental "
+            "research weights and not a production weight."
+        )
+    elif not sufficient:
+        insufficient_models = [
+            f"{item.model_id}={item.overall_sample_count}/"
+            f"{calibration_policy.minimum_real_sample_count}"
+            for item in weighted_models
+            if item.overall_sample_count < calibration_policy.minimum_real_sample_count
+        ]
+        sample_detail = ", ".join(insufficient_models) or "no paired overall-score samples"
+        warning = (
+            "Insufficient real blind-review samples per weighted model "
+            f"({sample_detail}); calibration weights are for research "
+            "and are not production-ready."
         )
     else:
         warning = "Human calibration applies only to the selected blind-review set."
     payload = {
         "models": [item.model_dump(mode="json") for item in reliability],
-        "synthetic_reviews": experimental,
+        "synthetic_reviews": synthetic_reviews,
+        "synthetic_models": synthetic_models,
+        "mixed_model_sources": len(model_sources) > 1,
         "selected_review_type": selected_type,
         "selected_review_count": len(selected),
         "ignored_review_count": ignored_count,
@@ -262,11 +300,24 @@ def calibrate_command(
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "experimental": experimental,
         "production_eligible": production_eligible,
+        "fusion_weight_scope": weight_scope,
         "sample_sufficiency": {
             "policy_version": calibration_policy.version,
             "actual_sample_count": actual_sample_count,
             "minimum_real_sample_count": calibration_policy.minimum_real_sample_count,
             "sufficient": sufficient,
+            "sample_count_basis": "paired_overall_scores",
+            "rule": "every_weighted_model",
+            "per_model": {
+                item.model_id: {
+                    "actual_sample_count": item.overall_sample_count,
+                    "minimum_real_sample_count": calibration_policy.minimum_real_sample_count,
+                    "sufficient": selected_type == "real"
+                    and item.overall_sample_count >= calibration_policy.minimum_real_sample_count,
+                    "weighted": item.fusion_weight > 0,
+                }
+                for item in reliability
+            },
         },
         "warning": warning,
         "pairwise_mean_gap": pairwise_mean_gaps(scenes),
@@ -384,7 +435,7 @@ def select_candidates_command(
     splits_path: Path,
     output: Path,
 ) -> None:
-    config = load_config(config_path)
+    config, config_sha = load_config_with_sha256(config_path)
     specs = _attach_sources(discover_scenes(root, config.dataset), source_root)
     scenes = _load_evaluations(results)
     spec_by_id = {spec.scene_id: spec for spec in specs}
@@ -393,9 +444,10 @@ def select_candidates_command(
     if {scene.scene_id for scene in scenes} != set(spec_by_id):
         raise ValueError("evaluations must cover the complete declared dataset")
     manifest = load_evaluation_run_manifest(run_manifest_path)
-    require_matching_evaluation_config(manifest, config_path)
+    require_matching_evaluation_config(manifest, config_path, config_sha256=config_sha)
     if dataset_manifest_sha256(specs) != manifest.dataset_manifest_sha256:
         raise ValueError("dataset bytes do not match evaluation manifest")
+    require_matching_scene_evaluations(manifest, scenes)
     assignments = load_split_assignments(splits_path, expected_scene_ids=set(spec_by_id))
     if set(assignments) != set(spec_by_id):
         raise ValueError("split metadata must be closed over the complete dataset")
