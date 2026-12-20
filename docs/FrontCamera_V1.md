@@ -2,6 +2,13 @@
 
 用于同场景自拍的工程复核。输入为设备子目录下的成片。报告回答这组中哪个人物、哪个区域有差异，哪些现象会影响解释，下一次 A/B 应保护什么。默认走 CPU，不依赖 GPU、VLM、联网服务或人工评分。
 
+## 专家评审材料
+
+如需盲评，请先使用匿名工作台和[独立看图记录单](review/FrontCamera_V1_Blind_Guide.pdf)，保存全部判断后再阅读技术说明。
+
+- [技术评审说明 PDF](review/FrontCamera_V1_Expert_Review.pdf)
+- [可编辑说明与评审回执](review/FrontCamera_V1_Expert_Review.md)
+
 ## 直接使用
 
 在仓库根目录使用 Python 3.12。新建虚拟环境可以避免旧版同名 IQA 包遮蔽当前源代码。
