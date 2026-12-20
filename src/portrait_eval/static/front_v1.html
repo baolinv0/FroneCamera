@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>FrontCamera · 前置影像评测</title>
+<style>
+:root {
+  --bg:#0d1014; --panel:#171b21; --raised:#222832; --stroke:#2c333d;
+  --text:#f0f3f8; --soft:#c2cbd6; --muted:#97a4b4;
+  --a:#69e2c4; --b:#94bbff; --gold:#f1bf77; --bad:#ff988c;
+  --pad:clamp(14px,1.65vw,30px); --gap:14px;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  color:var(--text); background:var(--bg); font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure{margin:0}
+button,select,input,textarea,a{font:inherit;color:inherit}
+button,a,select{cursor:pointer}
+button,a,select,input,textarea{border:1px solid var(--stroke);border-radius:7px;background:var(--raised);padding:7px 12px}
+button,a,.row{display:inline-flex;align-items:center;gap:7px}
+button,a{white-space:nowrap;text-decoration:none;justify-content:center;transition:background .13s,border-color .13s}
+button:hover:not(:disabled),a:hover,select:hover{background:#2c3440;border-color:#506070}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+textarea{resize:vertical;min-height:65px}
+input,textarea,select{min-width:0;max-width:100%}
+select option{background:var(--panel);color:var(--text)}
+b,strong,h2,h3{font-weight:600}
+h2{font-size:16px}
+h3{font-size:14px}
+small,.small{font-size:12px}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+.mono{font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+.muted{color:var(--muted)}
+.a{color:var(--a)}
+.b{color:var(--b)}
+.warn{color:var(--gold)}
+.bad{color:var(--bad)}
+.grow{flex:1;min-width:0}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.icon{width:34px;height:34px;padding:0}
+.quiet{background:transparent;border-color:transparent;color:var(--soft)}
+.primary,.primary:hover:not(:disabled){color:#09251f;background:var(--a);font-weight:600;border-color:transparent}
+.primary:hover:not(:disabled){filter:brightness(1.08)}
+.on,.on:hover:not(:disabled){color:var(--a);background:#1a3533;border-color:#325c55}
+.sep{height:20px;width:1px;background:var(--stroke);margin:0 6px}
+.cluster{display:inline-flex;align-items:center;gap:2px;background:var(--panel);padding:3px;border:1px solid var(--stroke);border-radius:8px}
+.cluster button{background:transparent;border:none;padding:4px 11px;font-size:13px;color:var(--muted);border-radius:5px}
+.cluster .selected{background:#333b47;color:var(--text)}
+header{display:flex;align-items:center;padding:0 var(--pad);gap:clamp(17px,4vw,74px);height:65px;background:#14181e;border-bottom:1px solid var(--stroke)}
+.brand{font-size:19px;font-weight:650;letter-spacing:-.45px;gap:10px}
+.brand small{color:var(--muted);font-size:11px;letter-spacing:.2px;border:1px solid #3a434f;border-radius:5px;padding:1px 5px}
+nav{align-self:stretch;display:flex;gap:clamp(4px,1.5vw,28px)}
+nav button,nav button:hover:not(:disabled){position:relative;background:transparent;border:0;padding:0 5px;color:var(--muted);font-weight:500}
+nav button.active,nav button:hover:not(:disabled){color:var(--text)}
+nav .active::after{content:"";background:var(--a);position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px 3px 0 0}
+nav .active svg{color:var(--a)}
+#actions{margin-left:auto;gap:18px;font-size:13px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}
+main{padding:0 var(--pad) var(--pad);max-width:2200px;margin:auto}
+#toolbar{min-height:71px;gap:12px;padding:12px 0}
+#toolbar h1{font-size:21px}
+#toolbar button{font-size:13px}
+#toolbar>div{flex-wrap:wrap}
+#layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(324px,25.8vw,415px);gap:var(--gap);align-items:stretch}
+#work{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1}
+.panel{background:var(--panel);border:1px solid var(--stroke);border-radius:11px;overflow:hidden;min-width:0}
+.photo{display:flex;flex-direction:column}
+.photoHead,.photoFoot{display:flex;align-items:center;gap:10px;padding:0 14px}
+.photoHead{height:50px}
+.photoHead select{flex:1;font-size:15px;font-weight:600;background:transparent;border-color:transparent;margin-left:-6px;padding:3px 1px}
+.photoHead .badge{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.badge.a{background:#22453f}
+.badge.b{background:#273c58}
+.photoFoot{height:37px;font-size:12px;color:var(--muted);justify-content:space-between}
+.viewport{position:relative;flex:1;background:#080a0c;overflow:hidden;min-height:300px;touch-action:none}
+.viewport canvas{position:absolute;display:block;width:100%;height:100%;inset:0}
+.viewport .overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted)}
+.viewport.crop{cursor:grab}
+.viewport.crop:active{cursor:grabbing}
+.viewport.edit{cursor:crosshair}
+#strip{display:flex;align-items:center;gap:18px;padding:12px 15px;min-height:86px}
+#strip .list{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#465462 transparent;scroll-padding:2px;flex:1;min-width:0}
+.thumb{padding:3px;border:2px solid transparent;border-radius:7px;background:transparent;flex:none;position:relative}
+.thumb.selected{border-color:var(--a)}
+.thumb img,.thumb .placeholder{width:78px;height:48px;object-fit:cover;border-radius:3px;display:block;background:#282d35}
+.thumb span{position:absolute;bottom:4px;left:4px;right:4px;padding:12px 5px 3px;text-align:left;font-weight:600;font-size:12px;background:linear-gradient(transparent,#06080cca);text-shadow:0 1px 4px #000;border-radius:3px}
+.thumb .dot{position:absolute;right:9px;top:9px;box-shadow:0 1px 3px black}
+#rail{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#414b57 transparent}
+.section{padding:16px 18px}
+.section+.section{border-top:1px solid var(--stroke)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.note{font-size:13px;line-height:1.65;color:var(--soft);overflow-wrap:anywhere}
+.well{padding:12px 14px;background:#11151a;border:1px solid var(--stroke);border-radius:8px}
+#notice{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);max-width:min(90vw,700px);padding:12px 18px;border-radius:8px;background:#27303a;box-shadow:0 4px 24px #0007;z-index:4}
+@media(min-width:1001px){
+  #layout{height:max(615px,calc(100dvh - 136px - var(--pad)))}
+}
+@media(max-width:1120px){
+  #actions .source,#strip .hint{display:none}
+  header{gap:24px}
+  .photoHead,.photoFoot{padding:0 10px;gap:6px}
+}
+@media(max-width:1000px){
+  #layout{grid-template-columns:1fr}
+  #pair{height:68vh;flex:none}
+  header{gap:10px}
+  .brand small,#actions svg{display:none}
+  nav{gap:6px}
+  #toolbar{flex-wrap:wrap}
+}
+@media(max-width:730px){
+  :root{--pad:10px;--gap:10px}
+  header{height:auto;flex-wrap:wrap;gap:4px;padding-top:10px}
+  nav{order:3;width:100%;height:45px;justify-content:space-around;gap:0}
+  nav button,#actions,#toolbar button{font-size:12px;padding:5px}
+  .brand{font-size:17px}
+  .photoHead{height:42px}
+  .photoHead select{font-size:13px}
+  .photoHead .small,.photoFoot .extra,#strip>div:first-child{display:none}
+  .photoFoot{height:30px;font-size:11px}
+  #pair{height:clamp(275px,75vw,510px);gap:5px}
+  .viewport{min-height:0}
+  #strip{padding:7px;min-height:0}
+  #toolbar{gap:6px;padding:8px 0}
+  #toolbar .sep{display:none}
+  #toolbar .row{gap:4px}
+}
+
+.viewport img{position:absolute;display:block;max-width:none;user-select:none;pointer-events:none}
+.dimension{width:100%;padding:7px 16px;background:transparent;border-radius:0;border:none;border-left:3px solid transparent;text-align:left;gap:10px;font-size:13px}
+.dimension.selected{border-left-color:var(--a);background:#20322f}
+.dimension .mono{font-size:12px}
+.dimension.selected .mono{color:var(--a)}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.status .dot{width:6px;height:6px}
+.details{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:7px 16px;color:var(--soft);font-size:13px}
+.details span:nth-child(3n+2),.details span:nth-child(3n){text-align:right}
+.dimGrid{padding-bottom:7px}
+.value{font-size:24px;line-height:1.2;font-weight:600}
+.label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--soft)}
+label input,label textarea,label select{color:var(--text);width:100%}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.choices input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;width:100%;height:100%}
+.choices label{position:relative}
+.choices span{display:block;border:1px solid var(--stroke);border-radius:7px;padding:8px 4px;text-align:center;font-size:13px;color:var(--soft);background:#222832;cursor:pointer}
+.choices input:checked+span{background:#1a3533;color:var(--a);border-color:#39a58a}
+.choices input:focus-visible+span{outline:2px solid var(--a)}
+.choices label:last-child:nth-child(odd){grid-column:span 2}
+details summary{cursor:pointer;color:var(--soft);font-weight:500}
+details[open] summary{margin-bottom:10px}
+#rail h2{line-height:1.4}
+#rail .section{padding:14px 16px}
+#rail .lead{font-size:15px;font-weight:600;line-height:1.65}
+#rail .item{padding-top:10px;border-top:1px solid var(--stroke)}
+#rail .inline{display:flex;gap:10px;align-items:center}
+#rail .inline>*{flex:1}
+#rail .tag{font-size:12px;border-radius:5px;padding:2px 6px;background:#26313e;color:var(--soft)}
+#rail .subtabs{display:flex}
+#rail .subtabs>*{flex:1}
+#rail .stat{flex:1;display:flex;flex-direction:column;gap:5px;padding:13px;background:#11151a;border:1px solid var(--stroke);border-radius:8px}
+#rail .stat b{font-size:24px}
+#rail .stat small{color:var(--muted)}
+#rail .scrollText{white-space:pre-wrap;overflow-wrap:anywhere}
+#summary{padding:13px 16px;border-bottom:1px solid var(--stroke)}
+#summary .note{margin-top:6px}
+#sceneTitle{max-width:clamp(185px,22vw,400px)}
+#sceneTitle h1{line-height:1.35}
+#sceneTitle p{max-width:100%}
+@media(max-width:730px){
+  #sceneTitle{max-width:58vw}
+  #toolbar h1{font-size:18px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand row">
+    <svg viewBox="0 0 32 32" width="31" height="31" fill="none" stroke="#69e2c4" stroke-width="2.5" stroke-linecap="round">
+      <path d="M4 11V8q0-4 4-4h4m8 0h4q4 0 4 4v3M4 21v3q0 4 4 4h4m8 0h4q4 0 4-4v-3"/>
+      <circle cx="16" cy="16" r="6.5"/><circle cx="18" cy="14" r="1.5" fill="#69e2c4" stroke="none"/>
+    </svg>
+    FrontCamera <small>V1.0</small>
+  </div>
+  <nav aria-label="评测层级"></nav>
+  <div id="actions" class="row"></div>
+</header>
+<main>
+  <div id="toolbar" class="row between"></div>
+  <div id="layout">
+    <div id="work">
+      <div id="pair"></div>
+      <div id="strip" class="panel"></div>
+    </div>
+    <aside class="panel" id="rail" aria-label="评测详情"></aside>
+  </div>
+</main>
+<div id="notice" hidden role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const paths = {
+  auto:'M3 3v18h18M8 15v-4m5 4V5m5 10V8',
+  review:'M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6M18 3a2.1 2.1 0 0 1 3 3l-9 9-4 1 1-4Z',
+  valid:'M12 2l8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5ZM8 12l3 3 5-6',
+  report:'M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6m-6 4h4',
+  prev:'M15 6l-6 6 6 6', next:'M9 6l6 6-6 6',
+  face:'M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M9 9v1m6-1v1m-6 4q3 3 6 0',
+  crop:'M4 15v5h5M15 4h5v5M4 9V4h5M20 15v5h-5',
+  edit:'M4 4h4m8 0h4M4 4v4m0 8v4h4M20 4v3m-7 13-4 1 1-4 9-9 3 3Z',
+  check:'M5 12l4 4L19 6', add:'M5 12h14m-7-7v14',
+  close:'M6 6l12 12M6 18 18 6', swap:'M4 8h16l-4-4m4 12H4l4 4',
+  layers:'M3 8l9-5 9 5-9 5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+  eye:'M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  reset:'M3 10a9 9 0 1 1 1 7M3 4v6h6',
+};
+function icon(name,size=17){
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${paths[name]}"/></svg>`;
+}
+let timer;
+function notify(msg, error=false){
+  const n=$('#notice');
+  n.textContent=msg;
+  n.classList.toggle('bad',error);
+  n.hidden=false;
+  clearTimeout(timer);
+  timer=setTimeout(()=>n.hidden=true,error?7000:2600);
+}
+async function request(url,body){
+  const res=await fetch(url,body===undefined?{cache:'no-store'}:{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  if(!res.ok){
+    const failure=await res.json().catch(()=>({}));
+    throw Error(typeof failure.detail==='string'?failure.detail:'操作失败 ('+res.status+')');
+  }
+  return res.json();
+}
+
+const params=new URLSearchParams(location.search);
+const blind=params.get('blind')==='1';
+const codeList=['auto','review','valid'];
+let lastReviewer='';
+async function reveal(tabName){
+  if(busy)return;
+  busy=true;
+  try{
+    await request('/api/reveal',{scene:scene.id,revision:scene.revision,reviewer:lastReviewer});
+    location.assign(pageURL({tab:tabName}));
+  }catch(e){busy=false;notify(e.message,true)}
+}
+let tab=blind?'review':codeList.includes(params.get('tab'))?params.get('tab'):'auto';
+let data, scene, choice=[0,1], person=params.get('person')||'P1', dimension=params.get('dimension')||params.get('dim')||'d01';
+let showBoxes=true, view='fit', editing=false, saved=false, busy=false, drafts={}, panels=[];
+const sides=['A','B'];
+const colors=['#69e2c4','#94bbff'];
+const stateLabels={measured:['有测量','a'],review:['需复核','warn'],not_applicable:['不适用','muted'],insufficient:['证据不足','warn']};
+const decisions={accepted:'采纳',corrected:'修正',rejected:'驳回',insufficient:'证据不足'};
+const votes={left:'A 更好',right:'B 更好',tie:'相近',tradeoff:'各有取舍',insufficient:'证据不足'};
+const readable=v=>typeof v==='object'&&v?Object.values(v).map(readable).join(' · '):String(v??'');
+const fmt=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'—';
+const opts=(rows,current)=>rows.map(([val,title])=>`<option value="${esc(val)}" ${String(current)===String(val)?'selected':''}>${esc(title)}</option>`).join('');
+const sidesOfScene=()=>choice.map(i=>scene.slots[i]);
+const knownPeople=()=>[...new Set(sidesOfScene().flatMap(slot=>(slot?.faces||[]).map(f=>f.id)))].sort();
+const primary=()=>choice[0]===0&&choice[1]===1;
+const getFace=(slot,id=person)=>slot?.faces?.find(f=>f.id===id);
+const status=s=>{
+  const [text,cls]=stateLabels[s]||['未判定','muted'];
+  return `<span class="status ${cls}"><i class="dot"></i>${text}</span>`;
+};
+function pageURL(options={}){
+  const q=new URLSearchParams({scene:scene.id,person,dimension,...options});
+  return '/?'+q;
+}
+function goTab(key){
+  if(blind){
+    if(key!=='review'&&saved)reveal(key);
+    return;
+  }
+  if(editing){notify('请先保存或取消人脸框修改');return}
+  if(key==='review')location.assign(pageURL({blind:'1'}));
+  else if(tab!==key){tab=key;render()}
+}
+function navigate(id){
+  if(editing){notify('请先保存或取消人脸框修改');return}
+  const target=data.scenes.find(s=>s.id===id);
+  if(!target)return;
+  scene=target;
+  saved=false;
+  if(blind||tab==='review')choice=[0,1];
+  render();
+}
+function step(n){
+  const i=data.scenes.indexOf(scene);
+  if(data.scenes[i+n])navigate(data.scenes[i+n].id);
+}
+function render(){
+  const people=knownPeople();
+  if(!people.includes(person))person=people[0]||'P1';
+  if(tab==='review'&&!pairedPeople().includes(person))person=pairedPeople()[0]||person;
+  if(view==='crop'&&!sidesOfScene().some(s=>getFace(s)?.crop))view='fit';
+  if(!blind)history.replaceState(null,'',pageURL({tab}));
+  document.querySelector('nav').innerHTML=['自动评测','盲评与终裁','评价器验证'].map((title,i)=>
+    `<button data-tab="${codeList[i]}" class="${tab===codeList[i]?'active':''}" aria-pressed="${tab===codeList[i]}" ${(blind&&!saved&&i!==1)||editing?'disabled':''}>${icon(codeList[i])}${title}</button>`).join('');
+  $('#actions').innerHTML=blind?
+    `<span class="source row muted"><i class="dot a"></i>匿名样张</span><button id="exitBlind" class="quiet">退出盲评</button>`:
+    `<span class="source row muted"><i class="dot a"></i>${data.scenes.length} 组 · ${data.devices.length} 台设备</span><a href="/report" target="_blank" rel="noopener">${icon('report',16)}评测报告</a>`;
+  renderToolbar();
+  renderImages();
+  renderStrip();
+  renderRail();
+  $('#rail').scrollTop=0;
+}
+function renderToolbar(){
+  const index=data.scenes.indexOf(scene);
+  const people=knownPeople();
+  const hasCrop=sidesOfScene().some(s=>getFace(s)?.crop);
+  $('#toolbar').innerHTML=`<div class="row">
+    <button class="icon" data-step="-1" title="上一组 (←)" ${index===0||editing?'disabled':''}>${icon('prev')}</button>
+    <button class="icon" data-step="1" title="下一组 (→)" ${index===data.scenes.length-1||editing?'disabled':''}>${icon('next')}</button>
+    <span class="sep"></span>
+    <div id="sceneTitle" title="${esc([scene.title,scene.challenge].filter(Boolean).join(' · '))}">
+      <h1 class="ellipsis"><span class="mono">${esc(scene.id)}</span> ${!blind&&scene.title!==scene.id?esc(scene.title):''}</h1>
+      ${scene.challenge&&!blind?`<p class="muted small ellipsis">${esc(scene.challenge)}</p>`:''}
+    </div>
+    <small class="mono muted">${index+1} / ${data.scenes.length}</small>
+  </div>
+  <div class="row">
+    ${editing?`<button id="cancelEdit">取消</button><button id="saveEdit" class="primary">${icon('check')}保存并重算</button>`:
+    `${people.length?`<select id="person" aria-label="人物">${opts(people.map(x=>[x,'人物 '+x]),person)}</select>`:''}
+    <div class="cluster"><button data-view="fit" class="${view==='fit'?'selected':''}">${icon('crop',15)}全图</button>
+    <button data-view="crop" title="人脸原始像素，按住拖动查看" class="${view==='crop'?'selected':''}" ${hasCrop?'':'disabled'}>1:1 局部</button></div>
+    <button id="boxToggle" class="${showBoxes&&view==='fit'?'on':''}" aria-pressed="${showBoxes}" ${view!=='fit'?'disabled':''}>${icon('face')}人脸框</button>
+    ${!blind&&tab==='auto'?`<button id="edit" title="修改人脸框">${icon('edit')}校正</button>`:''}`}
+  </div>`;
+}
+function renderStrip(){
+  const before=$('#strip .list')?.scrollLeft||0;
+  $('#strip').innerHTML=`<div><h3>场景</h3><small class="muted">共 ${data.scenes.length} 组</small></div>
+    <div class="list">${data.scenes.map(s=>{
+      const pic=s.slots[choice[0]]?.preview||s.slots[choice[1]]?.preview;
+      return `<button data-scene="${esc(s.id)}" title="${esc(blind?s.id:s.title)}" class="thumb ${scene===s?'selected':''}" ${editing?'disabled':''}>
+        ${pic?`<img loading="lazy" src="${esc(pic)}" alt="">`:'<div class="placeholder"></div>'}<span class="mono">${esc(s.id)}</span>
+      </button>`;
+    }).join('')}</div><small class="hint muted">← → 切换</small>`;
+  const list=$('#strip .list'), node=$('#strip .selected');
+  list.scrollLeft=before;
+  const l=node.getBoundingClientRect(), r=list.getBoundingClientRect();
+  if(l.left<r.left||l.right>r.right)list.scrollLeft+=l.left-r.left-(r.width-l.width)/2;
+}
+function renderImages(){
+  panels.forEach(p=>p?.disconnect());
+  panels=[];
+  const pair=sidesOfScene();
+  $('#pair').innerHTML=pair.map((slot,i)=>{
+    const isCrop=view==='crop';
+    const face=getFace(slot), path=isCrop?face?.crop:slot?.preview;
+    const side=sides[i],cls=side.toLowerCase();
+    const label=blind?'样张 '+side:slot?.device;
+    const canSelect=!blind&&!editing&&tab!=='review';
+    return `<figure class="photo panel">
+      <figcaption class="photoHead">
+        <span class="badge mono ${cls}">${side}</span>
+        ${canSelect?`<select id="device${side}" aria-label="设备 ${side}" data-device="${i}">${opts(scene.slots.map((s,k)=>[k,s.device]),choice[i])}</select>`:
+          `<strong class="grow ellipsis">${esc(label)}</strong>`}
+        <span class="row muted small">${icon('face',15)}${slot?.faces?.length||0} 人</span>
+      </figcaption>
+      <div class="viewport ${isCrop?'crop':''} ${editing?'edit':''}" data-index="${i}">
+        <span class="overlay">${path?'载入中…':isCrop?'该人物无局部图':'缺少样张'}</span>
+        ${path?`<img draggable="false" alt="${esc(label)}" src="${esc(path)}"><canvas></canvas>`:''}
+      </div>
+      <div class="photoFoot">
+        <span class="mono size">${!blind&&slot?.width&&!isCrop?`${slot.width} × ${slot.height}`:''}</span>
+        <span class="extra">${isCrop?'拖动查看':blind?'':slot?.kind==='dng_preview'?'DNG 预览':slot?.kind==='jpeg'?'JPEG':''}</span>
+        <span class="scale mono"></span>
+      </div>
+    </figure>`;
+  }).join('');
+  document.querySelectorAll('.viewport').forEach((el,i)=>{
+    if(el.querySelector('img'))panels[i]=mountImage(el,pair[i],i);
+  });
+}
+
+let editSide=0, selectedFace=-1;
+function mountImage(el,slot,i){
+  const img=el.querySelector('img'), canvas=el.querySelector('canvas'), ctx=canvas.getContext('2d');
+  const box=el.parentElement;
+  const isCrop=view==='crop';
+  let iw=0, ih=0, scale=1, x=0, y=0, pan=[0,0], drag=null;
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  function draw(){
+    if(!img.naturalWidth||!img.isConnected)return;
+    iw=isCrop?img.naturalWidth:slot.width;
+    ih=isCrop?img.naturalHeight:slot.height;
+    const w=el.clientWidth,h=el.clientHeight;
+    scale=isCrop?1:Math.min(w/iw,h/ih);
+    const sw=iw*scale,sh=ih*scale;
+    const left=(w-sw)/2,top=(h-sh)/2;
+    pan[0]=clamp(pan[0],-Math.abs(left),Math.abs(left));
+    pan[1]=clamp(pan[1],-Math.abs(top),Math.abs(top));
+    x=Math.round(left+(left<0?pan[0]:0)); y=Math.round(top+(top<0?pan[1]:0));
+    Object.assign(img.style,{left:x+'px',top:y+'px',width:sw+'px',height:sh+'px'});
+    el.querySelector('.overlay').hidden=true;
+    box.querySelector('.size').textContent=blind?'':iw+' × '+ih;
+    box.querySelector('.scale').textContent=isCrop?'1:1':blind?'':Math.round(scale*100)+'%';
+    const ratio=window.devicePixelRatio||1;
+    canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
+    ctx.scale(ratio,ratio);
+    if(isCrop||(!showBoxes&&!editing))return;
+    const drawBox=(bbox,title,active)=>{
+      const [bx,by,bw,bh]=bbox.map(n=>n*scale);
+      const px=x+bx, py=y+by, color=active?colors[i]:'#f4f7fd';
+      ctx.strokeStyle='#0008';ctx.lineWidth=active?3:2;ctx.strokeRect(px,py,bw,bh);
+      ctx.strokeStyle=color;ctx.lineWidth=active?1.8:1;ctx.strokeRect(px,py,bw,bh);
+      ctx.font='bold 12px monospace';
+      const labelWidth=ctx.measureText(title).width+12;
+      ctx.fillStyle=color;ctx.fillRect(px,Math.max(0,py-20),labelWidth,20);
+      ctx.fillStyle='#0c1218';ctx.fillText(title,px+6,Math.max(0,py-20)+14);
+    };
+    const faces=editing&&editSide===i?drafts:slot.faces||[];
+    faces.forEach((f,j)=>drawBox(f.bbox,f.id,editing?editSide===i&&selectedFace===j:f.id===person));
+    if(drag?.bbox)drawBox(drag.bbox,'+',true);
+  }
+  function point(e){
+    const rect=el.getBoundingClientRect();
+    return [clamp(Math.round((e.clientX-rect.left-x)/scale),0,iw),clamp(Math.round((e.clientY-rect.top-y)/scale),0,ih)];
+  }
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||!iw||busy)return;
+    if(editing&&editSide!==i){notify('请在右侧切换要修改的设备');return}
+    canvas.setPointerCapture(e.pointerId);
+    drag={start:point(e),x:e.clientX,y:e.clientY,pan:pan.slice()};
+  };
+  canvas.onpointermove=e=>{
+    if(!drag)return;
+    if(isCrop)pan=[drag.pan[0]+e.clientX-drag.x,drag.pan[1]+e.clientY-drag.y];
+    else if(editing){
+      const [u,v]=drag.start,[p,q]=point(e);
+      drag.bbox=[Math.min(u,p),Math.min(v,q),Math.abs(p-u),Math.abs(q-v)];
+    }else return;
+    draw();
+  };
+  canvas.onpointercancel=()=>{drag=null;draw()};
+  canvas.onpointerup=e=>{
+    if(!drag)return;
+    const {start:[u,v],bbox}=drag;
+    drag=null;
+    if(isCrop)return;
+    const faces=editing?drafts:slot.faces||[];
+    const hit=faces.findIndex(({bbox:[x,y,w,h]})=>u>=x&&u<=x+w&&v>=y&&v<=y+h);
+    if(editing&&bbox&&bbox[2]*scale>=6&&bbox[3]*scale>=6){
+      if(selectedFace<0){
+        let n=1;
+        while(drafts.some(f=>f.id==='P'+n))n++;
+        drafts.push({id:'P'+n,bbox});
+        selectedFace=drafts.length-1;
+      }else drafts[selectedFace].bbox=bbox;
+    }else if(editing)selectedFace=hit;
+    else if(hit>=0&&!saved){selectPerson(faces[hit].id);return}
+    if(editing)renderRail();
+    draw();
+  };
+  img.onload=draw;
+  img.onerror=()=>{el.querySelector('.overlay').textContent='图像加载失败';img.hidden=true};
+  const observer=new ResizeObserver(draw);
+  observer.observe(el);
+  draw();
+  return {draw,disconnect:()=>observer.disconnect()};
+}
+function startEdit(i){
+  const slot=sidesOfScene()[i];
+  if(!slot?.preview){notify('缺图时无法标注');return}
+  editing=true;
+  editSide=i;
+  view='fit';
+  drafts=(slot.faces||[]).map(f=>({id:f.id,bbox:f.bbox.slice()}));
+  selectedFace=drafts.findIndex(f=>f.id===person);
+  render();
+}
+function renderEditor(){
+  const slot=sidesOfScene()[editSide];
+  const chosen=drafts[selectedFace];
+  $('#rail').innerHTML=`<div class="section stack">
+    <h2>校正人脸框</h2>
+    <div class="cluster subtabs">${sidesOfScene().map((s,i)=>`<button data-edit-side="${i}" class="${i===editSide?'selected':''}" ${!s?.preview?'disabled':''}>${sides[i]} · ${esc(s?.device)}</button>`).join('')}</div>
+    <p class="note">先点选框，再拖动重画。同一人使用相同编号。改框会清除该框旧局部测量，本组旧评审将归档。</p>
+    <div class="row wrap">${drafts.map((f,k)=>`<button data-face="${k}" class="${k===selectedFace?'on':''}">${esc(f.id)}</button>`).join('')}
+    <button data-face="-1" class="${!chosen?'on':''}">${icon('add',15)}新增</button></div>
+    ${chosen?`<label class="label">人物编号<input id="personName" maxlength="8" value="${esc(chosen.id)}" placeholder="P1"></label>
+      <div class="note mono muted">x, y, w, h · ${chosen.bbox.join(', ')}</div>
+      <button id="deleteFace" class="bad">删除此框</button>`:`<p class="note a">在 ${esc(slot.device)} 上拖动，框选新人物。</p>`}
+    <button id="resetEdit">${icon('reset')}恢复已保存的框</button>
+    <p class="note muted">每次修改一张图。保存后重新计算该组指标，旧版人工记录不应用于新结果。</p>
+  </div>`;
+}
+function redraw(){panels.forEach(p=>p?.draw())}
+function selectPerson(id){
+  person=id;
+  if(view==='crop'){
+    if(!sidesOfScene().some(s=>getFace(s)?.crop))view='fit';
+    renderImages();
+  }else redraw();
+  renderToolbar();
+  if(tab==='auto')renderRail();
+  if(tab==='review'&&!saved){
+    const state={reviewer:$('#reviewer')?.value,subject:pairedPeople().includes(person)?person:'scene'};
+    $('#rail').innerHTML=renderReview(state);
+  }
+}
+
+const dimNames=['人脸曝光与可读性','肤色及整体色彩','影调与立体感','人脸与背景平衡','细节噪声与质感','距离与多人清晰度','美颜与五官保真','透视与构图','伪影反光与分离','风格与分享适用性'];
+function dims(){
+  return scene.analysis?.dimensions||dimNames.map((name,i)=>({id:'d'+String(i+1).padStart(2,'0'),name}));
+}
+function selectedDim(){return dims().find(d=>d.id===dimension)||dims()[0]}
+function recordList(key){
+  return (data[key]||[]).filter(r=>r.scene===scene.id&&(!r.revision||r.revision===scene.revision));
+}
+function swapPanel(){
+  const others=data.scenes.filter(s=>s!==scene);
+  if(!others.length)return '';
+  return `<details class="section"><summary>修正场景配对</summary><form class="stack" id="swap">
+    <p class="note">交换两个场景中的同一设备样张，重新计算两组指标。</p>
+    <label class="label">设备<select id="swapDevice">${opts(scene.slots.map(s=>[s.device,s.device]),sidesOfScene()[1]?.device)}</select></label>
+    <label class="label">与 ${esc(scene.id)} 交换的场景<select id="other">${opts(others.map(s=>[s.id,s.id+' · '+s.title]),others[0].id)}</select></label>
+    <button type="submit">${icon('swap')}交换样张并重算</button>
+  </form></details>`;
+}
+const measures=[
+  ['线性亮度 Y','y',3],['编码亮度 Y′','yp',3],['P10','p10',3],['P50','p50',3],['P90','p90',3],
+  ['近白占比','clip',2,100],['近黑占比','shadow',2,100],['饱和度','sat',3],['细节代理','detail',2],
+  ['噪声代理','noise',2],['L*','L',1],['a*','a',1],['b*','b',1]
+];
+function metrics(rows){
+  return `<div class="details"><span>测量项</span><span class="a">A</span><span class="b">B</span>
+    ${measures.map(([name,key,d,factor])=>`<span>${name}</span>${rows.map(m=>`<span class="mono">${Number.isFinite(m?.[key])?fmt(m[key]*(factor||1),d)+(factor?'%':''):'—'}</span>`).join('')}`).join('')}</div>`;
+}
+function renderMeasures(){
+  const pair=sidesOfScene(),faces=pair.map(s=>getFace(s));
+  const regions=[
+    ['人脸 '+person,faces.map(f=>f?.metrics)],['人脸周边',faces.map(f=>f?.ring)],
+    ['全图',pair.map(s=>s?.whole)],['背景',pair.map(s=>s?.faces?.length?s.background:null)],
+    ...[...new Set(faces.flatMap(f=>Object.keys(f?.part_metrics||{})))].map(k=>[
+      ({eyes:'眼部',left_cheek:'左脸颊',right_cheek:'右脸颊',forehead:'额头',chin_neck:'下颌及颈部',mouth:'嘴部',nose:'鼻部'})[k]||k,
+      faces.map(f=>f?.part_metrics?.[k])
+    ])
+  ];
+  return `<div class="section stack">
+    <div class="row between"><h2>分区测量</h2><button id="backDims" class="quiet small">${icon('prev',14)}维度评测</button></div>
+    <p class="note">${pair.map((s,i)=>`<span class="${i?'b':'a'}">${sides[i]} · ${esc(s?.device)}</span>`).join('　')}</p>
+    ${regions.filter(([,rows])=>rows.some(r=>Number.isFinite(r?.y))).map(([name,rows],i)=>`<details class="well" ${i?'':'open'}><summary>${esc(name)}</summary>${metrics(rows)}</details>`).join('')}
+    <p class="note muted">细节与噪声是局部统计代理值。区域为空或不可比时不作优劣判断。</p>
+  </div>${swapPanel()}`;
+}
+let inspect=false;
+function renderAuto(){
+  const pair=sidesOfScene(),an=scene.analysis;
+  if(inspect)return renderMeasures();
+  const faceY=pair.map(s=>getFace(s)?.metrics?.y);
+  const unconfirmed=person.startsWith('U');
+  const eligible=!unconfirmed&&pair.every(s=>s?.kind!=='dng_preview')&&faceY.every(Number.isFinite);
+  const d=selectedDim(),all=dims(),delta=eligible?faceY[1]-faceY[0]:null;
+  const count=all.filter(v=>v.state==='measured').length;
+  const yDisplay=`<div class="section stack">
+    <div class="row between"><h2>${knownPeople().length?esc(person)+' 人脸亮度':'全图亮度'} <span class="muted small">线性 Y</span></h2><button id="measure" class="small quiet" style="padding:2px">分区测量 ${icon('next',14)}</button></div>
+    <div class="row between">${pair.map((s,i)=>`<div class="row ${i?'b':'a'}">${sides[i]} <b class="value mono">${fmt(knownPeople().length?faceY[i]:s?.whole?.y,3)}</b></div>`).join('')}
+      ${eligible?`<div><div class="small muted">B − A</div><div class="mono">${delta>0?'+':''}${fmt(delta,3)}</div></div>`:''}
+    </div>
+    ${unconfirmed?'<p class="note warn">U 编号为自动检测，尚未确认跨设备身份。</p>':''}
+  </div>`;
+  if(!primary())return yDisplay+`<div class="section stack"><h2>当前设备对</h2>
+    <p class="note">仅展示当前设备实测数据。十维结论固定依据 ${esc(data.devices.slice(0,2).join(' 与 '))}。</p>
+    <button id="primaryPair">恢复主对比</button></div>`+renderMeasures();
+  return yDisplay+`<div class="section stack" style="gap:7px">
+    <div class="row between"><h2>${esc(d.name)}</h2>${status(d.state)}</div>
+    <p class="note">${esc(readable(d.finding))}</p>
+    <details><summary class="small">查看依据与建议</summary>
+      <div class="note stack"><span>${esc(readable(d.evidence))}</span><span>${esc(readable(d.action))}</span></div>
+    </details>
+  </div>
+  <div class="section row between" style="padding-bottom:8px">
+    <h2>评测维度</h2><small class="muted">已测 ${count} / ${all.length}</small>
+  </div>
+  <div class="dimGrid">${all.map((v,k)=>`<button class="dimension ${v.id===d.id?'selected':''}" data-dim="${esc(v.id)}">
+    <span class="mono muted">${String(k+1).padStart(2,'0')}</span><span class="grow ellipsis">${esc(v.name)}</span>${status(v.state)}
+  </button>`).join('')}</div>
+  <div class="section stack">
+    <button id="toReview" class="quiet">${icon('review')}查看记录与终裁 ${icon('next',14)}</button>
+    <details><summary>场景结论</summary>
+      <div class="note stack">${[an.summary,an.comparability,an.tradeoff,an.action].filter(Boolean).map(v=>`<span>${esc(readable(v))}</span>`).join('')}</div>
+    </details>
+  </div>${swapPanel()}`;
+}
+
+function pairedPeople(){
+  return knownPeople().filter(id=>/^P[1-9]\d*$/.test(id)&&sidesOfScene().every(s=>getFace(s,id)));
+}
+function recordHTML(r){
+  const text=r.vote?(r.vote==='left'||r.vote==='right'?r[r.vote]+(r.dimension==='d01'?' 更亮':' 更好'):votes[r.vote]):decisions[r.decision];
+  return `<div class="note item">
+    <div class="row between"><b>${esc(text)}</b><small class="muted">${esc(r.reviewer)} · ${esc(r.person)}</small></div>
+    ${r.note?`<p class="scrollText">${esc(r.note)}</p>`:''}
+  </div>`;
+}
+function renderReview(state={}){
+  const all=dims(), d=selectedDim(), people=pairedPeople();
+  const chosen=state.subject||(people.includes(person)?person:'scene');
+  const brightness=d.id==='d01';
+  const options=blind?(brightness?{...votes,left:'A 更亮',right:'B 更亮'}:votes):{...decisions};
+  if(!blind&&['not_applicable','insufficient'].includes(d.state))delete options.accepted;
+  const records=blind?[]:[...recordList('votes'),...recordList('reviews')].filter(r=>r.dimension===d.id);
+  if(blind&&(scene.eligible===false||sidesOfScene().some(s=>!s?.preview||s.kind==='dng_preview')))return `<div class="section stack">
+    <h2>匿名盲评</h2><p class="note warn">主对照缺少完整成片，不能进行盲评。请选择其他场景。</p>
+  </div>`;
+  if(saved&&blind)return `<div class="section stack">
+    <h2 class="row a">${icon('check')}盲评已保存</h2>
+    <p class="note">${esc(scene.id)} · ${esc(d.name)}。揭晓后将显示设备名称、自动评测和当前人工记录。</p>
+    <button id="reveal" class="primary">${icon('eye')}揭晓并终裁</button><small class="muted">揭晓后，同一评审人不能追加本组盲评。</small>
+    <button id="again">继续盲评</button></div>`;
+  return `<form id="reviewForm" class="section stack">
+    <div class="row between"><h2>${blind?'匿名盲评':'人工终裁'}</h2>
+      ${blind?'<span class="muted small">设备与测量值已隐藏</span>':`<a href="${esc(pageURL({blind:'1'}))}" class="quiet small">进入盲评 ${icon('next',14)}</a>`}
+    </div>
+    <div class="row">
+      <label class="label grow">维度<select id="dimension">${opts(all.map(v=>[v.id,v.name]),d.id)}</select></label>
+      <label class="label">对象<select id="personReview">${opts([...people.map(p=>[p,p]),['scene','整组']],chosen)}</select></label>
+    </div>
+    ${blind?`<div class="well stack">
+      <h3>${brightness?(chosen==='scene'?'哪一侧的人脸更亮？':'哪一侧该人物的脸更亮？'):'在这一维度，哪一侧表现更好？'}</h3>
+      <p class="note">${brightness?'只比较亮度，不代表质量偏好。':'独立观察成片，记录可见差异。'}${people.length?'':'未确认共同人物，按整组记录。'}</p>
+    </div>`:`<div class="well stack">
+      <div class="row between"><h3>自动评测</h3>${status(d.state)}</div>
+      <p class="note">${esc(readable(d.finding))}</p>
+      <div class="note">${esc(readable(d.evidence))}</div>
+    </div>
+    <div class="stack"><div class="row between"><h3>本维度记录</h3><small class="muted">${records.length} 条</small></div>
+      ${records.length?records.map(recordHTML).join(''):'<p class="muted small">尚无记录，可独立终裁。</p>'}
+    </div>`}
+    <div class="choices">${Object.entries(options).map(([k,v])=>`<label><input type="radio" name="decision" required value="${k}"><span>${v}</span></label>`).join('')}</div>
+    <label class="label">评审人<input id="reviewer" required maxlength="60" placeholder="姓名或代号" value="${esc(state.reviewer)}"></label>
+    <label class="label">${blind?'观察说明':'终裁依据或修正后的结论'}<textarea id="note" maxlength="1000" placeholder="${blind?'记录局部差异':'修正或驳回时必填'}">${esc(state.note)}</textarea></label>
+    <button class="primary" id="saveReview" type="submit">${icon('check')}${blind?'保存盲评':'保存终裁'}</button>
+    <p class="small muted">${blind?'请由未看过本组结果的评审人独立判断。':'人工记录保留来源，自动测量仍可查阅。'}</p>
+  </form>`;
+}
+function renderValid(){
+  const v=data.validation, eligible=v.eligible||0;
+  const rows=[...recordList('votes'),...recordList('reviews')];
+  const outcomes=(v.outcomes||[]).filter(r=>r.scene===scene.id);
+  return `<div class="section stack">
+    <div class="row between"><h2>评价器验证</h2><small class="muted">全项目 · ${data.scenes.length} 组</small></div>
+    <div class="row">
+      ${[['盲评',v.votes],['终裁',v.reviews],['有效对照',eligible]].map(([k,n])=>`<div class="stat"><b class="mono">${esc(n)}</b><small>${k}</small></div>`).join('')}
+    </div>
+    <div class="well stack">
+      <div class="row between"><h3>人脸亮度方向一致率</h3><b class="value mono ${eligible?'a':'muted'}">${Number.isFinite(v.agreement)?fmt(v.agreement*100,1)+'%':'—'}</b></div>
+      <p class="note">${eligible?'用匹配人物的亮度盲评与线性 Y 差值方向核对。':'缺少有效人工对照，暂不计算一致率。自动评测及报告可独立使用。'}</p>
+    </div>
+    <p class="note">只验证人脸亮度方向。当 |ΔY| ≤ ${fmt(v.epsilon,2)} 时视为相近。其他维度的主观偏好与终裁单独记录。</p>
+    ${outcomes.map(o=>`<div class="well"><div class="row between"><h3>${esc(o.person)} · ${esc(o.reviewer)}</h3><span class="${o.match?'a':'warn'}">${o.match?'一致':'有分歧'}</span></div>
+      <p class="note">${esc(o.left)} → ${esc(o.right)} · ΔY ${fmt(o.delta_y,4)}</p>
+      <p class="note">测量 ${esc(o.prediction==='tie'?'相近':o[o.prediction]+' 更亮')} · 盲评 ${esc(o.vote==='tie'?'相近':o[o.vote]+' 更亮')}</p>
+    </div>`).join('')}
+  </div><div class="section stack">
+    <div class="row between"><h2>${esc(scene.id)} 人工记录</h2><small class="muted">${rows.length} 条</small></div>
+    ${rows.length?rows.map(r=>`<div><small class="muted">${esc(dims().find(d=>d.id===r.dimension)?.name)}</small>${recordHTML(r)}</div>`).join(''):'<div class="note">当前场景尚无人工作答。</div>'}
+    <a class="primary" href="${esc(pageURL({blind:'1'}))}">${icon('review')}开始匿名盲评</a>
+    <button id="toReview">查看自动结论与终裁</button>
+  </div>`;
+}
+function renderRail(){
+  if(editing)return renderEditor();
+  $('#rail').innerHTML=tab==='auto'?renderAuto():tab==='review'?renderReview():renderValid();
+}
+async function save(url,body){
+  if(busy)return;
+  busy=true;
+  document.querySelector('main').inert=true;
+  document.querySelector('header').inert=true;
+  notify('正在保存…');
+  try{
+    const result=await request(url,{...body,revision:scene.revision,scene:scene.id});
+    if(blind){
+      if(!result.saved)throw Error('盲评未保存');
+      lastReviewer=body.reviewer;
+      saved=true;
+    }else{
+      data=result;
+      editing=false;
+      scene=data.scenes.find(s=>s.id===scene.id);
+    }
+    render();
+    notify('已保存');
+  }catch(e){notify(e.message,true)}
+  finally{
+    busy=false;
+    document.querySelector('main').inert=false;
+    document.querySelector('header').inert=false;
+  }
+}
+function submitReview(){
+  const value=$('input[name=decision]:checked')?.value;
+  const reviewer=$('#reviewer').value.trim(), note=$('#note').value.trim();
+  if(!reviewer||!value){notify('请填写评审人并选择结论',true);return}
+  if(['corrected','rejected'].includes(value)&&!note){notify('请填写修正后的结论或驳回原因',true);return}
+  const [l,r]=sidesOfScene();
+  const payload={left:l.device,right:r.device,person:$('#personReview').value,dimension:$('#dimension').value,note,reviewer};
+  if(blind)save('/api/blind',{...payload,vote:value});
+  else save('/api/review',{...payload,decision:value});
+}
+
+function changedBoxes(){
+  return drafts.length!==sidesOfScene()[editSide].faces.length||drafts.some((f,i)=>{
+    const orig=sidesOfScene()[editSide].faces[i];
+    return f.id!==orig.id||f.bbox.join()!==orig.bbox.join();
+  });
+}
+function submitEdit(){
+  if(!changedBoxes()&&sidesOfScene()[editSide].origin!=='detected'){notify('没有修改');return}
+  if(drafts.some(f=>!/^P[1-9]\d{0,6}$/.test(f.id))||new Set(drafts.map(f=>f.id)).size!==drafts.length){
+    notify('请将人物编号改为互不重复的 P1、P2 等，未确认的 U 编号需先校正。',true);return;
+  }
+  const slot=sidesOfScene()[editSide];
+  save('/api/boxes',{asset_id:slot.asset_id,faces:drafts});
+}
+function submitSwap(){
+  const other=data.scenes.find(s=>s.id===$('#other').value);
+  const device=$('#swapDevice').value;
+  if(confirm(`确认交换 ${scene.id} 和 ${other.id} 中的 ${device} 样张并重新评测？`))
+    save('/api/swap',{other:other.id,device,other_revision:other.revision});
+}
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='reviewForm')submitReview();
+  if(e.target.id==='swap')submitSwap();
+});
+document.addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(!button||busy||button.disabled)return;
+  const a=button.dataset;
+  if(a.tab){inspect=false;if(a.tab===tab&&tab==='auto')renderRail();else goTab(a.tab);return}
+  if(a.scene){navigate(a.scene);return}
+  if(a.step){step(Number(a.step));return}
+  if(a.view){view=a.view;renderToolbar();renderImages();return}
+  if(a.dim){
+    dimension=a.dim;
+    history.replaceState(null,'',pageURL({tab}));
+    renderRail();$('#rail').scrollTop=0;return;
+  }
+  if(a.editSide){
+    if(+a.editSide!==editSide&&(!changedBoxes()||confirm('切换设备会放弃当前未保存的框，继续吗？')))startEdit(+a.editSide);
+    return;
+  }
+  if(a.face){selectedFace=+a.face;renderEditor();redraw();return}
+  switch(button.id){
+    case 'measure': inspect=true;renderRail();$('#rail').scrollTop=0;break;
+    case 'backDims':
+    case 'primaryPair': inspect=false;choice=[0,1];render();break;
+    case 'boxToggle': showBoxes=!showBoxes;renderToolbar();redraw();break;
+    case 'edit': startEdit(sidesOfScene()[0]?.preview?0:1);break;
+    case 'cancelEdit': editing=false;render();break;
+    case 'resetEdit': startEdit(editSide);break;
+    case 'deleteFace': drafts.splice(selectedFace,1);selectedFace=-1;renderEditor();redraw();break;
+    case 'saveEdit': submitEdit();break;
+    case 'toReview': tab='review';choice=[0,1];render();break;
+    case 'again': saved=false;render();break;
+    case 'reveal': reveal('review');break;
+    case 'exitBlind': if(lastReviewer&&saved)reveal('auto');else location.assign('/');break;
+  }
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='personName'&&editing&&selectedFace>=0){
+    drafts[selectedFace].id=e.target.value.trim().toUpperCase();
+    const el=document.querySelector(`[data-face="${selectedFace}"]`);
+    if(el)el.textContent=drafts[selectedFace].id;
+    redraw();
+  }
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.dataset.device!==undefined){
+    const i=Number(el.dataset.device),k=Number(el.value);
+    if(choice[1-i]===k)choice[1-i]=choice[i];
+    choice[i]=k;
+    inspect=false;render();
+  }else if(el.id==='person')selectPerson(el.value);
+  else if(el.id==='dimension'){
+    dimension=el.value;
+    $('#rail').innerHTML=renderReview({reviewer:$('#reviewer')?.value,subject:$('#personReview')?.value});
+  }else if(el.id==='personReview'){
+    if(el.value!=='scene')selectPerson(el.value);
+    else $('#rail').innerHTML=renderReview({reviewer:$('#reviewer')?.value,subject:'scene'});
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||busy||editing||
+    e.target.closest('input,textarea,select,button')||!scene)return;
+  if(e.key==='ArrowLeft')step(-1);
+  if(e.key==='ArrowRight')step(1);
+});
+async function init(){
+  try{
+    data=await request(blind?'/api/blind':'/api/run');
+    scene=data.scenes.find(s=>s.id===params.get('scene'))||data.scenes[0];
+    if(!scene)throw Error('没有可用场景');
+    dimension=selectedDim().id;
+    render();
+  }catch(e){
+    $('main').innerHTML=`<section class="section stack"><h2>无法打开评测</h2><p class="bad">${esc(e.message)}</p><div><a href="">重新加载</a></div></section>`;
+    console.error(e);
+  }
+}
+init();
+</script>
+</body>
+</html>

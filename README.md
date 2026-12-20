@@ -1,4 +1,19 @@
-# FroneCamera
+# FrontCamera V1.0
+
+[中文使用说明、三层验收和实拍复现](docs/FrontCamera_V1.md)
+
+基于 2026 年 12 月 2 日集成版，移植 10 月 19 日的标注、原尺寸裁片、反例与证据报告设计。前摄评测、独立 IQA 和评价器验证共享底层量测。只需 Python 3.12 与设备照片目录即可在 CPU 上运行。评审和盲评均可选。
+
+```bash
+python -m pip install ./packages/iqa .
+frontcamera evaluate --root ./captures --out ./workspace/v1
+frontcamera verify --run ./workspace/v1
+frontcamera serve --run ./workspace/v1
+```
+
+工作台默认在 http://127.0.0.1:8151/ 。离线报告位于 `workspace/v1/report.html`。如使用 Camera0717，请按中文说明传入配对记录压缩包。下文保留原有工程服务、队列任务与研究工作流的启动说明。
+
+## December integration and existing services
 
 This integration adds an independently installable IQA core in `packages/iqa` for algorithm data screening and version comparison. The Front evaluation pipeline calls the same core in device mode. The [December delivery notes](docs/delivery_20261202/SCOPE.md) record the current scope and verification. Start with [the two-workflow guide](docs/integration/QUICKSTART.md); implementation, independent reviews and verification evidence are under `docs/integration` and `evidence`.
 
